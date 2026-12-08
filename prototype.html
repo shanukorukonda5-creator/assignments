@@ -1,0 +1,218 @@
+// it is a ui which is provided by the gemini becasue of lack of time i use ai for the ui hope you will understand
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyAI — Task Prototype</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { max-width: 600px; margin: 40px auto; padding: 0 16px; background: #f8fafc; color: #1e293b; }
+    h1 { font-size: 1.5rem; margin-bottom: 16px; }
+    .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .row { display: flex; gap: 8px; margin-bottom: 14px; }
+    input, select, button { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+    input[type="text"] { flex: 1; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 500; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .status-bar { font-size: 0.85rem; margin-bottom: 10px; min-height: 20px; }
+    .loading { color: #2563eb; }
+    .error { color: #dc2626; background: #fee2e2; padding: 8px 12px; border-radius: 6px; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+    li:last-child { border-bottom: none; }
+    .task-info { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+    .completed .task-title { text-decoration: line-through; color: #94a3b8; }
+    .badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #e2e8f0; text-transform: uppercase; }
+    .delete-btn { background: #ef4444; padding: 6px 10px; font-size: 0.85rem; }
+    .delete-btn:hover { background: #dc2626; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>StudyAI — Task Manager Prototype</h1>
+
+    <!-- Add Task Form -->
+    <form id="task-form" class="row">
+      <input type="text" id="task-input" placeholder="Enter a new study task..." />
+      <select id="priority-select">
+        <option value="high">High</option>
+        <option value="medium" selected>Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <button type="submit" id="add-btn">Add</button>
+    </form>
+
+    <!-- Bonus: Real-Time Search Filter -->
+    <div class="row">
+      <input type="text" id="search-input" placeholder="Search tasks in real-time..." />
+    </div>
+
+    <!-- Loading & Error UI States -->
+    <div id="status-message" class="status-bar"></div>
+
+    <!-- Task List Container (Event Delegation Target) -->
+    <ul id="task-list"></ul>
+  </div>
+
+  <script type="module">
+    // Mock in-memory store simulating async API responses for standalone HTML testing
+    let mockTasks = [
+      { id: "task-001", title: "Review ES6 Modules & Fetch API", priority: "high", completed: false },
+      { id: "task-002", title: "Practice DOM Event Delegation", priority: "medium", completed: true },
+      { id: "task-003", title: "Build StudyAI Prototype", priority: "high", completed: false },
+    ];
+
+    const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const mockApi = {
+      getTasks: async () => {
+        await delay();
+        return [...mockTasks];
+      },
+      createTask: async ({ title, priority }) => {
+        await delay();
+        if (!title.trim()) throw new Error("Task title cannot be empty.");
+        const newTask = {
+          id: `task-${String(Date.now()).slice(-4)}`,
+          title: title.trim(),
+          priority,
+          completed: false,
+        };
+        mockTasks = [...mockTasks, newTask];
+        return newTask;
+      },
+      toggleTask: async (id) => {
+        await delay(150);
+        mockTasks = mockTasks.map((t) =>
+          t.id === id ? { ...t, completed: !t.completed } : t
+        );
+      },
+      deleteTask: async (id) => {
+        await delay(150);
+        mockTasks = mockTasks.filter((t) => t.id !== id);
+      },
+    };
+
+    // DOM References
+    const taskForm = document.getElementById("task-form");
+    const taskInput = document.getElementById("task-input");
+    const prioritySelect = document.getElementById("priority-select");
+    const addBtn = document.getElementById("add-btn");
+    const searchInput = document.getElementById("search-input");
+    const taskList = document.getElementById("task-list");
+    const statusMessage = document.getElementById("status-message");
+
+    let currentTasks = [];
+    let searchQuery = "";
+
+    const setLoading = (isLoading, text = "Syncing...") => {
+      addBtn.disabled = isLoading;
+      statusMessage.className = isLoading ? "status-bar loading" : "status-bar";
+      statusMessage.textContent = isLoading ? text : "";
+    };
+
+    const setError = (message) => {
+      statusMessage.className = "status-bar error";
+      statusMessage.textContent = message;
+    };
+
+    // Render filtered tasks
+    const renderTasks = () => {
+      const filtered = currentTasks.filter((task) =>
+        task.title.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+
+      if (filtered.length === 0) {
+        taskList.innerHTML = `<li style="color:#64748b;">No matching tasks found.</li>`;
+        return;
+      }
+
+      taskList.innerHTML = filtered
+        .map(
+          (task) => `
+          <li data-id="${task.id}" class="${task.completed ? "completed" : ""}">
+            <div class="task-info" data-action="toggle">
+              <input type="checkbox" ${task.completed ? "checked" : ""} data-action="toggle" />
+              <span class="task-title">${task.title}</span>
+              <span class="badge">${task.priority}</span>
+            </div>
+            <button type="button" class="delete-btn" data-action="delete">Delete</button>
+          </li>
+        `
+        )
+        .join("");
+    };
+
+    // Initial Load
+    const init = async () => {
+      try {
+        setLoading(true, "Loading tasks...");
+        currentTasks = await mockApi.getTasks();
+        setLoading(false);
+        renderTasks();
+      } catch (err) {
+        setError(err.message);
+      }
+    };
+
+    // 1. Add Task via Form Submit
+    taskForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        setLoading(true, "Adding task...");
+        const created = await mockApi.createTask({
+          title: taskInput.value,
+          priority: prioritySelect.value,
+        });
+        currentTasks = [...currentTasks, created];
+        taskInput.value = "";
+        setLoading(false);
+        renderTasks();
+      } catch (err) {
+        setError(err.message);
+        addBtn.disabled = false;
+      }
+    });
+
+    // 2. Event Delegation on <ul> for Toggle and Delete
+    taskList.addEventListener("click", async (e) => {
+      const actionEl = e.target.closest("[data-action]");
+      if (!actionEl) return;
+
+      const listItem = e.target.closest("li");
+      const taskId = listItem?.dataset.id;
+      const action = actionEl.dataset.action;
+
+      if (!taskId) return;
+
+      try {
+        if (action === "toggle") {
+          setLoading(true, "Updating task...");
+          await mockApi.toggleTask(taskId);
+          currentTasks = currentTasks.map((t) =>
+            t.id === taskId ? { ...t, completed: !t.completed } : t
+          );
+        } else if (action === "delete") {
+          setLoading(true, "Deleting task...");
+          await mockApi.deleteTask(taskId);
+          currentTasks = currentTasks.filter((t) => t.id !== taskId);
+        }
+        setLoading(false);
+        renderTasks();
+      } catch (err) {
+        setError(err.message);
+      }
+    });
+
+    // 3. Bonus Challenge: Real-Time Search Filter
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderTasks();
+    });
+
+    init();
+  </script>
+</body>
+</html>
