@@ -12,7 +12,7 @@ body {
 }
 
 .app-container {
-  max-width: 800px;
+  max-width: 850px;
   margin: 0 auto;
   padding: 20px;
 }
@@ -31,7 +31,6 @@ body {
 
 .app-header h1 {
   font-size: 1.4rem;
-  letter-spacing: -0.5px;
 }
 
 .nav-links {
@@ -41,36 +40,54 @@ body {
   color: #cbd5e1;
 }
 
-.nav-links span {
-  cursor: pointer;
-}
-
 .nav-links span.active {
   color: #38bdf8;
   font-weight: 600;
 }
 
-/* AddTaskForm */
+/* AddTaskForm with Inline Errors */
 .task-form {
   background: #ffffff;
   padding: 20px;
   border-radius: 10px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   display: grid;
   grid-template-columns: 2fr 1.5fr 1fr auto;
-  gap: 10px;
+  gap: 12px;
+  align-items: start;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .task-form input,
-.task-form select {
+.task-form select,
+.edit-form input,
+.edit-form select,
+.search-input {
+  width: 100%;
   padding: 10px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font-size: 0.95rem;
 }
 
-.task-form button {
+.input-error {
+  border-color: #ef4444 !important;
+  background-color: #fef2f2;
+}
+
+.error-text {
+  color: #dc2626;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.btn-primary {
   padding: 10px 18px;
   background-color: #2563eb;
   color: #ffffff;
@@ -80,8 +97,48 @@ body {
   cursor: pointer;
 }
 
-.task-form button:hover {
+.btn-primary:hover {
   background-color: #1d4ed8;
+}
+
+/* Controls Row: Search & Filter Tabs */
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.search-wrapper {
+  flex: 1;
+  min-width: 240px;
+}
+
+.filter-tabs {
+  display: flex;
+  gap: 6px;
+  background: #e2e8f0;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.filter-tab {
+  padding: 6px 14px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.filter-tab.active {
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 /* TaskList & TaskCard */
@@ -107,7 +164,18 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   border-left: 4px solid #3b82f6;
+}
+
+.task-card.is-completed {
+  border-left-color: #22c55e;
+  opacity: 0.85;
+}
+
+.task-card.is-completed h3 {
+  text-decoration: line-through;
+  color: #64748b;
 }
 
 .task-card-info h3 {
@@ -121,37 +189,66 @@ body {
   font-weight: 500;
 }
 
-.task-badges {
+.task-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+
+.task-badges,
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .badge {
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
 }
 
-/* Priority Colors */
-.priority-high {
-  background-color: #fee2e2;
-  color: #b91c1c;
-}
+.priority-high { background-color: #fee2e2; color: #b91c1c; }
+.priority-medium { background-color: #fef3c7; color: #b45309; }
+.priority-low { background-color: #dcfce7; color: #15803d; }
+.status-badge { background-color: #e2e8f0; color: #334155; }
 
-.priority-medium {
-  background-color: #fef3c7;
-  color: #b45309;
-}
-
-.priority-low {
-  background-color: #dcfce7;
-  color: #15803d;
-}
-
-.status-badge {
-  background-color: #e2e8f0;
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
   color: #334155;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.btn-sm:hover { background: #e2e8f0; }
+.btn-delete { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
+.btn-delete:hover { background: #fee2e2; }
+
+/* EditTaskForm Inline Card */
+.edit-form {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  padding: 16px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.edit-form-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1fr 1fr;
+  gap: 10px;
+}
+
+.edit-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
