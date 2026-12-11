@@ -1,3 +1,5 @@
+import { useTasks } from "../context/TaskContext";
+
 const TABS = [
   { label: "All", value: "all" },
   { label: "Pending", value: "pending" },
@@ -5,15 +7,17 @@ const TABS = [
   { label: "Completed", value: "completed" },
 ];
 
-function FilterTabs({ activeFilter, onFilterChange }) {
+function FilterTabs() {
+  const { statusFilter, setStatusFilter } = useTasks();
+
   return (
     <div className="filter-tabs" role="tablist">
       {TABS.map((tab) => (
         <button
           key={tab.value}
           type="button"
-          className={`filter-tab ${activeFilter === tab.value ? "active" : ""}`}
-          onClick={() => onFilterChange(tab.value)}
+          className={`filter-tab ${statusFilter === tab.value ? "active" : ""}`}
+          onClick={() => setStatusFilter(tab.value)}
         >
           {tab.label}
         </button>

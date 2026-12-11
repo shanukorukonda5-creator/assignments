@@ -1,16 +1,11 @@
+import { useTasks } from "../context/TaskContext";
 import TaskCard from "./TaskCard";
 import EditTaskForm from "./EditTaskForm";
 
-function TaskList({
-  tasks,
-  editingTaskId,
-  onStartEdit,
-  onCancelEdit,
-  onSaveEdit,
-  onDeleteTask,
-  onToggleStatus,
-}) {
-  if (!tasks || tasks.length === 0) {
+function TaskList() {
+  const { filteredTasks, editingTaskId, setEditingTaskId, updateTask } = useTasks();
+
+  if (!filteredTasks || filteredTasks.length === 0) {
     return (
       <div className="empty-state">
         <p>No matching tasks found.</p>
@@ -20,22 +15,16 @@ function TaskList({
 
   return (
     <div className="task-list">
-      {tasks.map((task) =>
+      {filteredTasks.map((task) =>
         editingTaskId === task.id ? (
           <EditTaskForm
             key={task.id}
             task={task}
-            onSave={onSaveEdit}
-            onCancel={onCancelEdit}
+            onSave={updateTask}
+            onCancel={() => setEditingTaskId(null)}
           />
         ) : (
-          <TaskCard
-            key={task.id}
-            task={task}
-            onEdit={() => onStartEdit(task.id)}
-            onDelete={onDeleteTask}
-            onToggleStatus={onToggleStatus}
-          />
+          <TaskCard key={task.id} task={task} />
         )
       )}
     </div>

@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useTasks } from "../context/TaskContext";
 
 const MAX_TITLE_LENGTH = 60;
 
-function AddTaskForm({ onAddTask }) {
+function AddTaskForm() {
+  const { addTask } = useTasks();
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
   const [priority, setPriority] = useState("medium");
@@ -10,17 +12,14 @@ function AddTaskForm({ onAddTask }) {
 
   const validate = () => {
     const newErrors = {};
-
     if (!title.trim()) {
       newErrors.title = "Task title is required.";
     } else if (title.trim().length > MAX_TITLE_LENGTH) {
       newErrors.title = `Title cannot exceed ${MAX_TITLE_LENGTH} characters.`;
     }
-
     if (!subject.trim()) {
       newErrors.subject = "Subject is required.";
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -29,7 +28,7 @@ function AddTaskForm({ onAddTask }) {
     e.preventDefault();
     if (!validate()) return;
 
-    onAddTask({
+    addTask({
       title: title.trim(),
       subject: subject.trim(),
       priority,

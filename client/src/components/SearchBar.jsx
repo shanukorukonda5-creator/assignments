@@ -1,16 +1,16 @@
 import { useState, useEffect } from "react";
+import { useTasks } from "../context/TaskContext";
 
-function SearchBar({ onSearchChange }) {
+function SearchBar() {
+  const { setSearchQuery } = useTasks();
   const [inputValue, setInputValue] = useState("");
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      onSearchChange(inputValue);
+      setSearchQuery(inputValue);
     }, 300);
-
-    // Cleanup timer if inputValue changes before 300ms elapses
     return () => clearTimeout(timer);
-  }, [inputValue, onSearchChange]);
+  }, [inputValue, setSearchQuery]);
 
   return (
     <div className="search-wrapper">
