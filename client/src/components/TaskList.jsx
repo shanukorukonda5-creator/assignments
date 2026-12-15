@@ -1,16 +1,13 @@
 import { useTasks } from "../context/TaskContext";
 import TaskCard from "./TaskCard";
 import EditTaskForm from "./EditTaskForm";
+import EmptyState from "./EmptyState";
 
 function TaskList() {
   const { filteredTasks, editingTaskId, setEditingTaskId, updateTask } = useTasks();
 
   if (!filteredTasks || filteredTasks.length === 0) {
-    return (
-      <div className="empty-state">
-        <p>No matching tasks found.</p>
-      </div>
-    );
+    return <EmptyState />;
   }
 
   return (

@@ -1,7 +1,8 @@
+import { memo } from "react";
 import { Link } from "react-router-dom";
 import { useTasks } from "../context/TaskContext";
 
-function TaskCard({ task }) {
+const TaskCard = memo(function TaskCard({ task }) {
   const { setEditingTaskId, deleteTask, toggleTaskStatus } = useTasks();
   const { id, title, subject, priority, status } = task;
   const isCompleted = status === "completed";
@@ -37,6 +38,6 @@ function TaskCard({ task }) {
       </div>
     </div>
   );
-}
+});
 
 export default TaskCard;

@@ -1,68 +1,66 @@
-import { createContext, useContext, useState } from "react";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+import { createContext, useContext, useState, useCallback } from "react";
+import { useFetch } from "../hooks/useFetch";
+import {
+  getTasks,
+  createTask,
+  updateTask as updateTaskApi,
+  deleteTask as deleteTaskApi,
+} from "../services/taskService";
 
 const TaskContext = createContext(null);
 
-const defaultTasks = [
-  {
-    id: "task-001",
-    title: "Master React Context & Routing",
-    subject: "React",
-    priority: "high",
-    status: "in-progress",
-    description: "Replace prop drilling with AuthContext and TaskContext.",
-  },
-  {
-    id: "task-002",
-    title: "Review JavaScript Array Methods",
-    subject: "JavaScript",
-    priority: "medium",
-    status: "completed",
-    description: "Practice map, filter, reduce, and immutable updates.",
-  },
-];
-
 export function TaskProvider({ children }) {
-  const [tasks, setTasks] = useLocalStorage("studyai_tasks", defaultTasks);
+  const {
+    data: fetchedTasks,
+    setData: setTasks,
+    loading,
+    error,
+    refetch,
+  } = useFetch(getTasks, []);
+
+  const tasks = fetchedTasks || [];
+
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [editingTaskId, setEditingTaskId] = useState(null);
 
-  const addTask = (newTaskData) => {
-    const newTask = {
-      id: `task-${Date.now()}`,
-      ...newTaskData,
-      status: "pending",
-    };
-    setTasks((prev) => [newTask, ...prev]);
-  };
+  const addTask = useCallback(
+    async (newTaskData) => {
+      const created = await createTask(newTaskData);
+      setTasks((prev) => [created, ...(prev || [])]);
+    },
+    [setTasks]
+  );
 
-  const updateTask = (id, updatedFields) => {
-    setTasks((prev) =>
-      prev.map((task) => (task.id === id ? { ...task, ...updatedFields } : task))
-    );
-    setEditingTaskId(null);
-  };
+  const updateTask = useCallback(
+    async (id, updatedFields) => {
+      const updated = await updateTaskApi(id, updatedFields);
+      setTasks((prev) =>
+        (prev || []).map((task) => (task.id === id ? updated : task))
+      );
+      setEditingTaskId(null);
+    },
+    [setTasks]
+  );
 
-  const deleteTask = (id) => {
-    setTasks((prev) => prev.filter((task) => task.id !== id));
-    if (editingTaskId === id) setEditingTaskId(null);
-  };
+  const deleteTask = useCallback(
+    async (id) => {
+      await deleteTaskApi(id);
+      setTasks((prev) => (prev || []).filter((task) => task.id !== id));
+      setEditingTaskId((prevId) => (prevId === id ? null : prevId));
+    },
+    [setTasks]
+  );
 
-  const toggleTaskStatus = (id) => {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === id
-          ? {
-              ...task,
-              status: task.status === "completed" ? "pending" : "completed",
-            }
-          : task
-      )
-    );
-  };
-
-  const getTaskById = (id) => tasks.find((task) => task.id === id);
+  const toggleTaskStatus = useCallback(
+    async (id) => {
+      const target = tasks.find((t) => t.id === id);
+      if (!target) return;
+      const nextStatus = target.status === "completed" ? "pending" : "completed";
+      await updateTask(id, { status: nextStatus });
+    },
+    [tasks, updateTask]
+  );
 
   const filteredTasks = tasks.filter((task) => {
     const matchesStatus = statusFilter === "all" || task.status === statusFilter;
@@ -80,6 +78,9 @@ export function TaskProvider({ children }) {
       value={{
         tasks,
         filteredTasks,
+        loading,
+        error,
+        refetch,
         statusFilter,
         setStatusFilter,
         searchQuery,
@@ -90,7 +91,6 @@ export function TaskProvider({ children }) {
         updateTask,
         deleteTask,
         toggleTaskStatus,
-        getTaskById,
       }}
     >
       {children}
