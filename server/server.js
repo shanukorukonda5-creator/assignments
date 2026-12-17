@@ -3,13 +3,13 @@ const cors = require("cors");
 require("dotenv").config();
 
 const logger = require("./middleware/logger");
+const authRoutes = require("./routes/authRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Core Middleware
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
@@ -19,12 +19,12 @@ app.use(
 app.use(express.json());
 app.use(logger);
 
-// Welcome & Health Check Routes
 app.get("/", (req, res) => {
   res.json({
     message: "Welcome to the StudyAI API",
     endpoints: {
       health: "/api/health",
+      auth: "/api/auth",
       tasks: "/api/tasks",
     },
   });
@@ -38,14 +38,14 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// API Routes
+// Routes
+app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 
-// 404 & Centralized Error Handling Middleware (must come after routes)
+// Error Handling
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// Start Server
 app.listen(PORT, () => {
   console.log(`StudyAI server running on http://localhost:${PORT}`);
 });

@@ -1,7 +1,17 @@
-const { createTaskIdGenerator } = require("../utilities/taskUtilities");
+// Self-contained sequential ID generator ("task-001", "task-002", etc.)
+const createTaskIdGenerator = (startFrom = 0) => {
+  let count = startFrom;
+  return () => {
+    count += 1;
+    return `task-${String(count).padStart(3, "0")}`;
+  };
+};
+
+
 const initialSampleData = Object.freeze([
   Object.freeze({
     id: "task-001",
+    userId: "student-001",
     title: "Master Array Methods",
     subject: "JavaScript",
     status: "pending",
@@ -12,6 +22,7 @@ const initialSampleData = Object.freeze([
   }),
   Object.freeze({
     id: "task-002",
+    userId: "student-001",
     title: "Build React Components",
     subject: "React",
     status: "completed",
@@ -22,6 +33,7 @@ const initialSampleData = Object.freeze([
   }),
   Object.freeze({
     id: "task-003",
+    userId: "student-001",
     title: "Setup Node Express Server",
     subject: "Node.js",
     status: "in-progress",
@@ -34,23 +46,23 @@ const initialSampleData = Object.freeze([
 
 const createDatabase = (seedData = initialSampleData) => {
   let tasks = seedData.map((item) => ({ ...item }));
-
   const generateId = createTaskIdGenerator(tasks.length);
 
   const addTask = ({
+    userId,
     title,
     subject = "General",
     status = "pending",
     priority = "medium",
     dueDate = null,
   } = {}) => {
-    if (!title) {
-      throw new Error("Task 'title' is required.");
-    }
+    if (!title) throw new Error("Task 'title' is required.");
+    if (!userId) throw new Error("Task 'userId' is required.");
 
     const timestamp = new Date().toISOString();
     const newTask = {
       id: generateId(),
+      userId,
       title,
       subject,
       status,
@@ -63,7 +75,7 @@ const createDatabase = (seedData = initialSampleData) => {
     tasks = [...tasks, newTask];
     return { ...newTask };
   };
-  
+
   const getTask = (id) => {
     const found = tasks.find((task) => task?.id === id);
     return found ? { ...found } : null;
@@ -71,12 +83,10 @@ const createDatabase = (seedData = initialSampleData) => {
 
   const updateTask = (id, updates = {}) => {
     let updatedTask = null;
-
-    const { id: _ignoredId, createdAt: _ignoredCreated, ...safeUpdates } = updates;
+    const { id: _id, userId: _uid, createdAt: _created, ...safeUpdates } = updates;
 
     tasks = tasks.map((task) => {
       if (task?.id !== id) return task;
-
       updatedTask = {
         ...task,
         ...safeUpdates,
@@ -87,16 +97,16 @@ const createDatabase = (seedData = initialSampleData) => {
 
     return updatedTask ? { ...updatedTask } : null;
   };
-  
+
   const deleteTask = (id) => {
     const exists = tasks.some((task) => task?.id === id);
     if (!exists) return false;
-
     tasks = tasks.filter((task) => task?.id !== id);
     return true;
   };
-  
+
   const getAllTasks = ({
+    userId,
     status,
     priority,
     subject,
@@ -108,6 +118,7 @@ const createDatabase = (seedData = initialSampleData) => {
     const direction = order?.toLowerCase() === "desc" ? -1 : 1;
 
     return tasks
+      .filter((task) => (userId ? task?.userId === userId : true))
       .filter((task) => (status ? task?.status === status : true))
       .filter((task) => (priority ? task?.priority === priority : true))
       .filter((task) =>
@@ -124,53 +135,10 @@ const createDatabase = (seedData = initialSampleData) => {
         return String(a?.[sortBy] ?? "").localeCompare(String(b?.[sortBy] ?? "")) * direction;
       })
       .slice(0, typeof limit === "number" && limit > 0 ? limit : tasks.length)
-      .map((task) => ({ ...task })); // Return copies to prevent external mutation
+      .map((task) => ({ ...task }));
   };
 
-  
-  const getStats = () => {
-    const summary = tasks.reduce(
-      (acc, { status = "unknown", priority = "unknown", subject = "General" }) => {
-        acc.total += 1;
-        acc.byStatus[status] = (acc.byStatus[status] ?? 0) + 1;
-        acc.byPriority[priority] = (acc.byPriority[priority] ?? 0) + 1;
-        acc.bySubject[subject] = (acc.bySubject[subject] ?? 0) + 1;
-        return acc;
-      },
-      { total: 0, byStatus: {}, byPriority: {}, bySubject: {} }
-    );
-
-    const completedCount = summary.byStatus?.completed ?? 0;
-    const completionRate =
-      summary.total > 0 ? Number(((completedCount / summary.total) * 100).toFixed(2)) : 0;
-
-    
-    const mostActiveSubject =
-      Object.entries(summary.bySubject).reduce(
-        (top, [subject, count]) => (count > top.count ? { subject, count } : top),
-        { subject: null, count: 0 }
-      ).subject;
-
-    return {
-      totalTasks: summary.total,
-      tasksPerStatus: summary.byStatus,
-      tasksPerPriority: summary.byPriority,
-      averageCompletionRate: `${completionRate}%`,
-      mostActiveSubject,
-    };
-  };
-
-  return {
-    addTask,
-    getTask,
-    updateTask,
-    deleteTask,
-    getAllTasks,
-    getStats,
-  };
+  return { addTask, getTask, updateTask, deleteTask, getAllTasks };
 };
 
-module.exports = {
-  initialSampleData,
-  createDatabase,
-};
+module.exports = { initialSampleData, createDatabase };
