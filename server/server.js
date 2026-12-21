@@ -6,12 +6,13 @@ const connectDB = require("./config/database");
 const logger = require("./middleware/logger");
 const authRoutes = require("./routes/authRoutes");
 const taskRoutes = require("./routes/taskRoutes");
+const subjectRoutes = require("./routes/subjectRoutes");
+const statsRoutes = require("./routes/statsRoutes");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Core Middleware
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
@@ -21,7 +22,6 @@ app.use(
 app.use(express.json());
 app.use(logger);
 
-// Welcome & Health Check Routes
 app.get("/", (req, res) => {
   res.json({
     message: "Welcome to the StudyAI API",
@@ -29,6 +29,8 @@ app.get("/", (req, res) => {
       health: "/api/health",
       auth: "/api/auth",
       tasks: "/api/tasks",
+      subjects: "/api/subjects",
+      stats: "/api/stats",
     },
   });
 });
@@ -41,15 +43,16 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Routes
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
+app.use("/api/subjects", subjectRoutes);
+app.use("/api/stats", statsRoutes);
 
 // Error Handling
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// Connect to MongoDB, then start Express server
 const startServer = async () => {
   await connectDB();
   app.listen(PORT, () => {
