@@ -1,26 +1,45 @@
-const { createDatabase, initialSampleData } = require("../data/database");
+const mongoose = require("mongoose");
+const Task = require("../models/Task");
 
-const db = createDatabase(initialSampleData);
-
-// @desc    Get all tasks belonging to authenticated user
-// @route   GET /api/tasks
-const getTasks = (req, res, next) => {
+// @desc    Get all tasks for authenticated user with filtering, sorting & pagination
+// @route   GET /api/tasks?status=pending&priority=high&sort=asc&page=1&limit=10
+const getTasks = async (req, res, next) => {
   try {
-    const { status, priority, sort, sortBy } = req.query;
-    const resolvedSortBy = sortBy || (sort ? "dueDate" : undefined);
-    const resolvedOrder = sort || req.query.order || "asc";
+    const { status, priority, subject, sort, sortBy, order } = req.query;
 
-    const tasks = db.getAllTasks({
-      userId: req.user.id,
-      status: status?.toLowerCase(),
-      priority: priority?.toLowerCase(),
-      sortBy: resolvedSortBy,
-      order: resolvedOrder,
-    });
+    // 1. Build user-scoped query filter
+    const filter = { userId: req.user.id };
+    if (status) filter.status = status.toLowerCase();
+    if (priority) filter.priority = priority.toLowerCase();
+    if (subject) filter.subject = new RegExp(`^${subject.trim()}$`, "i");
+
+    // 2. Build sort object
+    const sortField = sortBy || (sort ? "dueDate" : "createdAt");
+    const sortDirection = (sort || order || "desc").toLowerCase() === "asc" ? 1 : -1;
+    const sortOptions = { [sortField]: sortDirection };
+
+    // 3. Pagination parameters
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    // 4. Execute paginated query and total count in parallel
+    const [tasks, total] = await Promise.all([
+      Task.find(filter).sort(sortOptions).skip(skip).limit(limit),
+      Task.countDocuments(filter),
+    ]);
 
     res.status(200).json({
       success: true,
       count: tasks.length,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+        hasNextPage: page * limit < total,
+        hasPrevPage: page > 1,
+      },
       data: tasks,
     });
   } catch (error) {
@@ -28,16 +47,21 @@ const getTasks = (req, res, next) => {
   }
 };
 
-// @desc    Get single task by ID (must belong to authenticated user)
+// @desc    Get single task by ID
 // @route   GET /api/tasks/:id
-const getTaskById = (req, res, next) => {
+const getTaskById = async (req, res, next) => {
   try {
-    const task = db.getTask(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID format" });
+    }
 
-    if (!task || task.userId !== req.user.id) {
-      const error = new Error(`Task with ID '${req.params.id}' not found`);
-      error.statusCode = 404;
-      return next(error);
+    const task = await Task.findOne({ _id: req.params.id, userId: req.user.id });
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        message: `Task with ID '${req.params.id}' not found`,
+      });
     }
 
     res.status(200).json({
@@ -49,16 +73,24 @@ const getTaskById = (req, res, next) => {
   }
 };
 
-// @desc    Create a new task attached to req.user.id
+// @desc    Create a new task in MongoDB
 // @route   POST /api/tasks
-const createTask = (req, res, next) => {
+const createTask = async (req, res, next) => {
   try {
-    const { title, subject, status = "pending", priority = "medium", dueDate = null } = req.body;
+    const {
+      title,
+      subject,
+      description = "",
+      status = "pending",
+      priority = "medium",
+      dueDate = null,
+    } = req.body;
 
-    const newTask = db.addTask({
+    const task = await Task.create({
       userId: req.user.id,
       title: title.trim(),
       subject: subject.trim(),
+      description: description.trim(),
       status: status.toLowerCase(),
       priority: priority.toLowerCase(),
       dueDate,
@@ -67,56 +99,74 @@ const createTask = (req, res, next) => {
     res.status(201).json({
       success: true,
       message: "Task created successfully",
-      data: newTask,
+      data: task,
     });
   } catch (error) {
+    if (error.name === "ValidationError") {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(", ") });
+    }
     next(error);
   }
 };
 
-// @desc    Update task (only if owned by authenticated user)
+// @desc    Update an existing task
 // @route   PUT /api/tasks/:id  &  PATCH /api/tasks/:id
-const updateTask = (req, res, next) => {
+const updateTask = async (req, res, next) => {
   try {
-    const existingTask = db.getTask(req.params.id);
-
-    if (!existingTask || existingTask.userId !== req.user.id) {
-      const error = new Error(`Task with ID '${req.params.id}' not found`);
-      error.statusCode = 404;
-      return next(error);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID format" });
     }
 
-    const updates = { ...req.body };
+    const { _id, userId, ...updates } = req.body;
     if (updates.title) updates.title = updates.title.trim();
     if (updates.subject) updates.subject = updates.subject.trim();
     if (updates.status) updates.status = updates.status.toLowerCase();
     if (updates.priority) updates.priority = updates.priority.toLowerCase();
 
-    const updatedTask = db.updateTask(req.params.id, updates);
+    const task = await Task.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user.id },
+      updates,
+      { new: true, runValidators: true }
+    );
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        message: `Task with ID '${req.params.id}' not found`,
+      });
+    }
 
     res.status(200).json({
       success: true,
       message: "Task updated successfully",
-      data: updatedTask,
+      data: task,
     });
   } catch (error) {
+    if (error.name === "ValidationError") {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(", ") });
+    }
     next(error);
   }
 };
 
-// @desc    Delete task (only if owned by authenticated user)
+// @desc    Delete a task
 // @route   DELETE /api/tasks/:id
-const deleteTask = (req, res, next) => {
+const deleteTask = async (req, res, next) => {
   try {
-    const existingTask = db.getTask(req.params.id);
-
-    if (!existingTask || existingTask.userId !== req.user.id) {
-      const error = new Error(`Task with ID '${req.params.id}' not found`);
-      error.statusCode = 404;
-      return next(error);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID format" });
     }
 
-    db.deleteTask(req.params.id);
+    const task = await Task.findOneAndDelete({ _id: req.params.id, userId: req.user.id });
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        message: `Task with ID '${req.params.id}' not found`,
+      });
+    }
 
     res.status(200).json({
       success: true,

@@ -1,31 +1,19 @@
-const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
-// In-memory users store (pre-seeded with your demo user from Day 8)
-const users = [
-  {
-    id: "student-001",
-    name: "sample",
-    email: "sample@gmail.com",
-    passwordHash: bcrypt.hashSync("sample@123", 10),
-    createdAt: "2026-12-01T00:00:00.000Z",
-  },
-];
-
-// Helper to sign a JWT
 const generateToken = (user) => {
   return jwt.sign(
-    { id: user.id, email: user.email, name: user.name },
+    { id: user._id, email: user.email, name: user.name },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
   );
 };
 
-// @desc    Register a new student account
+// @desc    Register a new user in MongoDB
 // @route   POST /api/auth/register
 const register = async (req, res, next) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, enrolledSubjects } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -34,16 +22,7 @@ const register = async (req, res, next) => {
       });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 6 characters long.",
-      });
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const existingUser = users.find((u) => u.email === normalizedEmail);
-
+    const existingUser = await User.findOne({ email: email.trim().toLowerCase() });
     if (existingUser) {
       return res.status(409).json({
         success: false,
@@ -51,36 +30,37 @@ const register = async (req, res, next) => {
       });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(password, salt);
-
-    const newUser = {
-      id: `student-${Date.now()}`,
+    // Password hashing happens automatically in User pre-save hook
+    const user = await User.create({
       name: name.trim(),
-      email: normalizedEmail,
-      passwordHash,
-      createdAt: new Date().toISOString(),
-    };
+      email: email.trim().toLowerCase(),
+      password,
+      enrolledSubjects: Array.isArray(enrolledSubjects) ? enrolledSubjects : [],
+    });
 
-    users.push(newUser);
-    const token = generateToken(newUser);
+    const token = generateToken(user);
 
     res.status(201).json({
       success: true,
       message: "Registration successful",
       token,
       user: {
-        id: newUser.id,
-        name: newUser.name,
-        email: newUser.email,
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        enrolledSubjects: user.enrolledSubjects,
       },
     });
   } catch (error) {
+    if (error.name === "ValidationError") {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(", ") });
+    }
     next(error);
   }
 };
 
-// @desc    Login user & return JWT
+// @desc    Authenticate user & return JWT
 // @route   POST /api/auth/login
 const login = async (req, res, next) => {
   try {
@@ -93,18 +73,10 @@ const login = async (req, res, next) => {
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-    const user = users.find((u) => u.email === normalizedEmail);
+    // Explicitly select password since select: false is set in schema
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
 
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid email or password.",
-      });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
+    if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
@@ -118,9 +90,10 @@ const login = async (req, res, next) => {
       message: "Login successful",
       token,
       user: {
-        id: user.id,
+        id: user._id,
         name: user.name,
         email: user.email,
+        enrolledSubjects: user.enrolledSubjects,
       },
     });
   } catch (error) {
@@ -128,11 +101,11 @@ const login = async (req, res, next) => {
   }
 };
 
-// @desc    Get currently logged-in user's profile
+// @desc    Get current logged-in user profile
 // @route   GET /api/auth/me
-const getMe = (req, res, next) => {
+const getMe = async (req, res, next) => {
   try {
-    const user = users.find((u) => u.id === req.user.id);
+    const user = await User.findById(req.user.id);
 
     if (!user) {
       return res.status(404).json({
@@ -144,9 +117,10 @@ const getMe = (req, res, next) => {
     res.status(200).json({
       success: true,
       user: {
-        id: user.id,
+        id: user._id,
         name: user.name,
         email: user.email,
+        enrolledSubjects: user.enrolledSubjects,
         createdAt: user.createdAt,
       },
     });
