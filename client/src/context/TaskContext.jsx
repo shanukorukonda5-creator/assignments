@@ -1,66 +1,78 @@
-import { createContext, useContext, useState, useCallback } from "react";
-import { useFetch } from "../hooks/useFetch";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { useAuth } from "./AuthContext";
 import {
   getTasks,
   createTask,
-  updateTask as updateTaskApi,
-  deleteTask as deleteTaskApi,
+  updateTask as apiUpdateTask,
+  deleteTask as apiDeleteTask,
 } from "../services/taskService";
 
 const TaskContext = createContext(null);
 
 export function TaskProvider({ children }) {
-  const {
-    data: fetchedTasks,
-    setData: setTasks,
-    loading,
-    error,
-    refetch,
-  } = useFetch(getTasks, []);
-
-  const tasks = fetchedTasks || [];
-
+  const { isAuthenticated } = useAuth();
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [editingTaskId, setEditingTaskId] = useState(null);
 
-  const addTask = useCallback(
-    async (newTaskData) => {
-      const created = await createTask(newTaskData);
-      setTasks((prev) => [created, ...(prev || [])]);
-    },
-    [setTasks]
-  );
+  const fetchTasks = useCallback(async () => {
+    if (!isAuthenticated) {
+      setTasks([]);
+      return;
+    }
 
-  const updateTask = useCallback(
-    async (id, updatedFields) => {
-      const updated = await updateTaskApi(id, updatedFields);
-      setTasks((prev) =>
-        (prev || []).map((task) => (task.id === id ? updated : task))
-      );
-      setEditingTaskId(null);
-    },
-    [setTasks]
-  );
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getTasks();
+      setTasks(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [isAuthenticated]);
 
-  const deleteTask = useCallback(
-    async (id) => {
-      await deleteTaskApi(id);
-      setTasks((prev) => (prev || []).filter((task) => task.id !== id));
-      setEditingTaskId((prevId) => (prevId === id ? null : prevId));
-    },
-    [setTasks]
-  );
+  useEffect(() => {
+    fetchTasks();
+  }, [fetchTasks]);
 
-  const toggleTaskStatus = useCallback(
-    async (id) => {
-      const target = tasks.find((t) => t.id === id);
-      if (!target) return;
-      const nextStatus = target.status === "completed" ? "pending" : "completed";
-      await updateTask(id, { status: nextStatus });
-    },
-    [tasks, updateTask]
-  );
+  const addTask = async (newTaskData) => {
+    const created = await createTask(newTaskData);
+    setTasks((prev) => [created, ...prev]);
+  };
+
+  const updateTask = async (id, updatedFields) => {
+    const updated = await apiUpdateTask(id, updatedFields);
+    setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    setEditingTaskId(null);
+  };
+
+  const deleteTask = async (id) => {
+    const snapshot = [...tasks];
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+    if (editingTaskId === id) setEditingTaskId(null);
+
+    try {
+      await apiDeleteTask(id);
+    } catch (err) {
+      setTasks(snapshot);
+      setError(err.message);
+    }
+  };
+
+  const toggleTaskStatus = async (id) => {
+    const target = tasks.find((t) => t.id === id);
+    if (!target) return;
+
+    const nextStatus = target.status === "completed" ? "pending" : "completed";
+    await updateTask(id, { status: nextStatus });
+  };
+
+  const getTaskById = (id) => tasks.find((t) => t.id === id);
 
   const filteredTasks = tasks.filter((task) => {
     const matchesStatus = statusFilter === "all" || task.status === statusFilter;
@@ -80,7 +92,7 @@ export function TaskProvider({ children }) {
         filteredTasks,
         loading,
         error,
-        refetch,
+        refetchTasks: fetchTasks,
         statusFilter,
         setStatusFilter,
         searchQuery,
@@ -91,6 +103,7 @@ export function TaskProvider({ children }) {
         updateTask,
         deleteTask,
         toggleTaskStatus,
+        getTaskById,
       }}
     >
       {children}

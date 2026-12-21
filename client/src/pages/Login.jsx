@@ -8,6 +8,7 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const fillDemoCredentials = () => {
     setEmail("sample@gmail.com");
@@ -15,7 +16,7 @@ function Login() {
     setError("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -25,10 +26,13 @@ function Login() {
     }
 
     try {
-      login(email, password);
+      setSubmitting(true);
+      await login(email, password);
       navigate("/dashboard");
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -41,15 +45,10 @@ function Login() {
           <p className="auth-subtitle">Sign in to access your StudyAI workspace</p>
         </div>
 
-        {/* Demo Credentials Display Box */}
         <div className="demo-credentials-box">
           <div className="demo-header">
             <strong>Demo Login Credentials</strong>
-            <button
-              type="button"
-              className="btn-autofill"
-              onClick={fillDemoCredentials}
-            >
+            <button type="button" className="btn-autofill" onClick={fillDemoCredentials}>
               Auto-Fill
             </button>
           </div>
@@ -85,8 +84,8 @@ function Login() {
             />
           </div>
 
-          <button type="submit" className="btn-primary btn-full">
-            Sign In
+          <button type="submit" className="btn-primary btn-full" disabled={submitting}>
+            {submitting ? "Signing In..." : "Sign In"}
           </button>
         </form>
 

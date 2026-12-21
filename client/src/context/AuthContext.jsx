@@ -1,69 +1,70 @@
-import { createContext, useContext } from "react";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+import { createContext, useContext, useState, useEffect } from "react";
+import { loginUser, registerUser, getCurrentUser } from "../services/authService";
 
 const AuthContext = createContext(null);
 
-const DEMO_USER = {
-  id: "student-001",
-  name: "sample",
-  email: "sample@gmail.com",
-  password: "sample@123",
-};
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useLocalStorage("studyai_user", null);
-  const [registeredUsers, setRegisteredUsers] = useLocalStorage("studyai_users", [DEMO_USER]);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const login = (email, password) => {
-    const normalizedEmail = email.trim().toLowerCase();
+  // Restore session on initial page load if a token exists
+  useEffect(() => {
+    const verifySession = async () => {
+      const token = localStorage.getItem("studyai_token");
+      if (!token) {
+        setLoading(false);
+        return;
+      }
 
-    // Check against demo user or any registered users
-    const matchedUser =
-      normalizedEmail === DEMO_USER.email && password === DEMO_USER.password
-        ? DEMO_USER
-        : registeredUsers.find(
-            (u) => u.email.toLowerCase() === normalizedEmail && u.password === password
-          );
-
-    if (!matchedUser) {
-      throw new Error("Invalid email or password. Use the demo credentials shown above.");
-    }
-
-    const sessionUser = {
-      id: matchedUser.id,
-      name: matchedUser.name,
-      email: matchedUser.email,
+      try {
+        const data = await getCurrentUser();
+        setUser(data.user);
+      } catch (error) {
+        console.error("Session expired or invalid:", error.message);
+        localStorage.removeItem("studyai_token");
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    setUser(sessionUser);
-    return sessionUser;
+    verifySession();
+  }, []);
+
+  const login = async (email, password) => {
+    const data = await loginUser({ email: email.trim(), password });
+    localStorage.setItem("studyai_token", data.token);
+    setUser(data.user);
+    return data.user;
   };
 
-  const register = (name, email, password) => {
-    const newUser = {
-      id: `student-${Date.now()}`,
+  const register = async (name, email, password) => {
+    const data = await registerUser({
       name: name.trim(),
-      email: email.trim().toLowerCase(),
+      email: email.trim(),
       password,
-    };
-
-    setRegisteredUsers((prev) => [...prev, newUser]);
-
-    const sessionUser = {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-    };
-    setUser(sessionUser);
-    return sessionUser;
+    });
+    localStorage.setItem("studyai_token", data.token);
+    setUser(data.user);
+    return data.user;
   };
 
   const logout = () => {
+    localStorage.removeItem("studyai_token");
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        logout,
+        isAuthenticated: !!user,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
